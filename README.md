@@ -139,6 +139,8 @@ $content = CloudPrinter::receipt('feie') // feie | xpyun | plain
     ->build();
 ```
 
+`build()` 默认会在文末自动补 **3 行空行**（若有 `<CUT>` 则插在切刀前），方便热敏纸走纸；可用 `->trailingFeed(0)` 关闭，或 `->feed(5)` 手动追加。
+
 飞鹅 / 芯烨方言输出常用标签（`<CB>` / `<BR>` / `<QR>` / `<CUT>` 等）。优声、中午等若指令不同，可用 `plain` 或 `raw()` 自行拼内容。
 
 ```php

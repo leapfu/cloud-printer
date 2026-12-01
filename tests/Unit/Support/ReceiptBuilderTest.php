@@ -22,11 +22,24 @@ class ReceiptBuilderTest extends TestCase
         $this->assertStringContainsString('--------<BR>', $content);
         $this->assertStringContainsString('<QR>https://example.com</QR>', $content);
         $this->assertStringContainsString('<CUT>', $content);
+        // 默认 3 个空行插在切刀前
+        $this->assertStringContainsString('<BR><BR><BR><CUT>', $content);
     }
 
     public function testPlainDialect()
     {
         $content = ReceiptBuilder::make('plain')
+            ->title('T')
+            ->text('line')
+            ->build();
+
+        $this->assertSame("T\nline\n\n\n\n", $content);
+    }
+
+    public function testTrailingFeedCanBeDisabled()
+    {
+        $content = ReceiptBuilder::make('plain')
+            ->trailingFeed(0)
             ->title('T')
             ->text('line')
             ->build();

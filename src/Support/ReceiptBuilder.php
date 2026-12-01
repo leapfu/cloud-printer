@@ -23,6 +23,11 @@ class ReceiptBuilder
     /** @var list<string> */
     protected array $lines = [];
 
+    /**
+     * build() 时在文末自动补的空行数（切刀前也会插入，方便热敏纸走纸）
+     */
+    protected int $trailingFeed = 3;
+
     public static function make(string $dialect = 'feie'): self
     {
         return (new self())->dialect($dialect);
@@ -31,6 +36,16 @@ class ReceiptBuilder
     public function dialect(string $dialect): self
     {
         $this->dialect = strtolower($dialect);
+
+        return $this;
+    }
+
+    /**
+     * 设置文末自动空行数，传 0 可关闭
+     */
+    public function trailingFeed(int $lines): self
+    {
+        $this->trailingFeed = max(0, $lines);
 
         return $this;
     }
@@ -103,6 +118,18 @@ class ReceiptBuilder
         return $this->append($this->wrapQr($content) . $this->br());
     }
 
+    /**
+     * 手动追加空行（走纸）
+     */
+    public function feed(int $lines = 3): self
+    {
+        for ($i = 0; $i < max(0, $lines); $i++) {
+            $this->append($this->br());
+        }
+
+        return $this;
+    }
+
     public function cut(): self
     {
         if ($this->dialect === 'plain') {
@@ -119,7 +146,19 @@ class ReceiptBuilder
 
     public function build(): string
     {
-        return implode('', $this->lines);
+        $content = implode('', $this->lines);
+        if ($this->trailingFeed <= 0) {
+            return $content;
+        }
+
+        $blank = str_repeat($this->br(), $this->trailingFeed);
+
+        // 有切刀指令时，空行插在 <CUT> 之前，避免最后几行贴在刀口
+        if (str_ends_with($content, '<CUT>')) {
+            return substr($content, 0, -strlen('<CUT>')) . $blank . '<CUT>';
+        }
+
+        return $content . $blank;
     }
 
     public function __toString(): string
