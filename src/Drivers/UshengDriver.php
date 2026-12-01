@@ -11,10 +11,18 @@
 
 namespace Leapfu\CloudPrinter\Drivers;
 
+use Leapfu\CloudPrinter\Support\ParamNormalizer;
+use Leapfu\CloudPrinter\Support\PrintResult;
+
+use Leapfu\CloudPrinter\Http\HttpClient;
+
 /**
  * 优声云打印机驱动
  *
  * 优声云打印接口文档：https://www.kancloud.cn/fage/us_api/1342975
+ *
+ * 请求方式：POST
+ * Content-Type：application/json
  */
 class UshengDriver extends BaseDriver
 {
@@ -22,6 +30,11 @@ class UshengDriver extends BaseDriver
      * @var string API基础URL
      */
     protected string $baseUrl = 'https://open-api.ushengyun.com/printer/';
+
+    /**
+     * @var string
+     */
+    protected string $bodyFormat = HttpClient::BODY_JSON;
 
     /**
      * @var array 配置数组
@@ -46,26 +59,31 @@ class UshengDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function status(array $params): array
+    public function status(array $params): PrintResult
     {
         return $this->request('status', $params);
     }
 
     /**
      * 打印.
+     * 私有参数：deviceid, devicesecret, printdata
+     * 兼容：sn -> deviceid, content -> printdata
      * @param array $params
      * @return array
      */
-    public function print(array $params): array
+    public function print(array $params): PrintResult
     {
+        $params = ParamNormalizer::forPrint($this->getDriverName(), $params);
+
         return $this->request('print', $params);
     }
+
     /**
      * 清空待打印队列.
      * @param array $params
      * @return array
      */
-    public function emptyPrintqueue(array $params): array
+    public function emptyPrintqueue(array $params): PrintResult
     {
         return $this->request('emptyprintqueue', $params);
     }
@@ -75,7 +93,7 @@ class UshengDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function cancelOne(array $params): array
+    public function cancelOne(array $params): PrintResult
     {
         return $this->request('cancelone', $params);
     }
@@ -85,7 +103,7 @@ class UshengDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function printStatus(array $params): array
+    public function printStatus(array $params): PrintResult
     {
         return $this->request('printstatus', $params);
     }
@@ -95,7 +113,7 @@ class UshengDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function sound(array $params): array
+    public function sound(array $params): PrintResult
     {
         return $this->request('sound', $params);
     }
@@ -105,7 +123,7 @@ class UshengDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function logo(array $params): array
+    public function logo(array $params): PrintResult
     {
         return $this->request('logo', $params);
     }
@@ -117,26 +135,31 @@ class UshengDriver extends BaseDriver
      * @param string $method 请求方式
      * @return array
      */
-    public function request(string $action, array $params, string $method = 'POST'): array
+    public function request(string $action, array $params, string $method = 'POST'): PrintResult
     {
-        // 获取当前时间戳
         $timestamp = time();
-        // 生成请求数据
         $data = array_merge([
             'appid'     => $this->config['app_id'],
             'timestamp' => $timestamp,
         ], $params);
         $data['sign'] = $this->generateSign($data);
-        // 构建请求URL
+
         $url = $this->baseUrl . $action;
-        // 发送请求
         $result = $this->handleRequest($url, $data, $method);
-        // 验证返回结果
-        if ($result && isset($result['errNum']) && $result['errNum'] == 0) {
-            return $this->formatResult(true, 'Success', $response['retData'] ?? []);
+
+        if ($result instanceof PrintResult) {
+            return $result;
         }
-        // 如果响应失败，返回错误信息
-        return $this->formatResult(false, $result['retMsg'] ?? 'Unknown error', $result['retData'] ?? []);
+
+        if ($result && isset($result['errNum']) && (int) $result['errNum'] === 0) {
+            return $this->formatResult(true, 'Success', $result['retData'] ?? []);
+        }
+
+        return $this->formatResult(
+            false,
+            $result['errMsg'] ?? $result['retMsg'] ?? 'Unknown error',
+            $result['retData'] ?? []
+        );
     }
 
     /**
@@ -147,12 +170,15 @@ class UshengDriver extends BaseDriver
      */
     protected function generateSign(array $params): string
     {
-        $stringToSigned = '';
+        unset($params['sign']);
         ksort($params);
+
+        $stringToSigned = '';
         foreach ($params as $k => $v) {
-            if (strlen($v) > 0) {
-                $stringToSigned .= $k . $v;
+            if (is_array($v) || $v === null || $v === '') {
+                continue;
             }
+            $stringToSigned .= $k . (string) $v;
         }
         $stringToSigned .= $this->config['app_secret'];
 

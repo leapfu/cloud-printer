@@ -9,10 +9,16 @@
 // | Author: Leapfu  <leapfu@hotmail.com>
 // +----------------------------------------------------------------------
 
-namespace Leapfu\CloudPrinter\Laravel;
+namespace Leapfu\CloudPrinter\Laravel\Facade;
 
 use Illuminate\Support\Facades\Facade;
 
+/**
+ * @method static \Leapfu\CloudPrinter\Contracts\PrinterInterface driver(string $printerType = null)
+ * @method static mixed __call(string $name, array $arguments)
+ *
+ * @see \Leapfu\CloudPrinter\CloudPrinter
+ */
 class CloudPrinter extends Facade
 {
     protected static function getFacadeAccessor()

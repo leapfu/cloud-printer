@@ -11,6 +11,8 @@
 
 namespace Leapfu\CloudPrinter\Contracts;
 
+use Leapfu\CloudPrinter\Support\PrintResult;
+
 /**
  * 打印机接口
  *
@@ -26,17 +28,17 @@ interface PrinterInterface
 
     /**
      * 打印文本
-     * @param array $params 所需参数
-     * @return array
+     * @param array $params 所需参数（推荐 sn/content/copies）
+     * @return PrintResult 可用 $result['success'] 像数组读取
      */
-    public function print(array $params): array;
+    public function print(array $params): PrintResult;
 
     /**
      * 通用请求接口
      * @param string $action 接口名称
      * @param array $params 参数
      * @param string $method 请求方式
-     * @return array
+     * @return PrintResult
      */
-    public function request(string $action, array $params, string $method = 'POST'): array;
+    public function request(string $action, array $params, string $method = 'POST'): PrintResult;
 }

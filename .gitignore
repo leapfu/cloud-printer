@@ -7,6 +7,8 @@
 /*.pid
 /runtime
 /.cache
+/logs/
+/cache/
 /composer.lock
 .php_cs.cache
 .phpunit.result.cache

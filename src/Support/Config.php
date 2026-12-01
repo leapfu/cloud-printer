@@ -11,6 +11,8 @@
 
 namespace Leapfu\CloudPrinter\Support;
 
+use InvalidArgumentException;
+
 /**
  * 配置加载与合并工具类
  *
@@ -26,19 +28,29 @@ class Config
      */
     public static function load(string|array|null $config = null): array
     {
-        // 加载默认配置
         $defaultConfig = include dirname(__DIR__, 2) . '/config/config.php';
+
+        if (!is_array($defaultConfig)) {
+            throw new InvalidArgumentException('Default config file must return an array.');
+        }
 
         if (is_array($config)) {
             return self::mergeConfig($defaultConfig, $config);
         }
 
-        if (is_string($config) && file_exists($config)) {
+        if (is_string($config)) {
+            if (!file_exists($config)) {
+                throw new InvalidArgumentException("Config file not found: {$config}");
+            }
+
             $userConfig = include $config;
+            if (!is_array($userConfig)) {
+                throw new InvalidArgumentException("Config file must return an array: {$config}");
+            }
+
             return self::mergeConfig($defaultConfig, $userConfig);
         }
 
-        // 未传入参数时，返回默认配置
         return $defaultConfig;
     }
 
@@ -58,6 +70,7 @@ class Config
                 $default[$key] = $value;
             }
         }
+
         return $default;
     }
 }

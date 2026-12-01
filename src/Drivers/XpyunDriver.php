@@ -11,10 +11,18 @@
 
 namespace Leapfu\CloudPrinter\Drivers;
 
+use Leapfu\CloudPrinter\Support\ParamNormalizer;
+use Leapfu\CloudPrinter\Support\PrintResult;
+
+use Leapfu\CloudPrinter\Http\HttpClient;
+
 /**
  * 芯烨云打印机驱动
  *
  * 芯烨云打印接口文档：https://www.xpyun.net/open/index.html
+ *
+ * 请求方式：POST
+ * Content-Type：application/json;charset=UTF-8
  */
 class XpyunDriver extends BaseDriver
 {
@@ -22,6 +30,11 @@ class XpyunDriver extends BaseDriver
      * @var string API基础URL
      */
     protected string $baseUrl = 'https://open.xpyun.net/api/openapi/xprinter/';
+
+    /**
+     * @var string
+     */
+    protected string $bodyFormat = HttpClient::BODY_JSON;
 
     /**
      * @var array 配置数组
@@ -46,7 +59,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function addPrinters(array $params): array
+    public function addPrinters(array $params): PrintResult
     {
         return $this->request('addPrinters', $params);
     }
@@ -56,7 +69,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function delPrinters(array $params): array
+    public function delPrinters(array $params): PrintResult
     {
         return $this->request('delPrinters', $params);
     }
@@ -66,7 +79,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function updPrinter(array $params): array
+    public function updPrinter(array $params): PrintResult
     {
         return $this->request('updPrinter', $params);
     }
@@ -76,18 +89,21 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function queryPrinterStatus(array $params): array
+    public function queryPrinterStatus(array $params): PrintResult
     {
         return $this->request('queryPrinterStatus', $params);
     }
 
     /**
      * 打印订单
+     * 私有参数：sn, content, copies
      * @param array $params
      * @return array
      */
-    public function print(array $params): array
+    public function print(array $params): PrintResult
     {
+        $params = ParamNormalizer::forPrint($this->getDriverName(), $params);
+
         return $this->request('print', $params);
     }
 
@@ -96,7 +112,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function printLabel(array $params): array
+    public function printLabel(array $params): PrintResult
     {
         return $this->request('printLabel', $params);
     }
@@ -106,7 +122,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function delPrinterQueue(array $params): array
+    public function delPrinterQueue(array $params): PrintResult
     {
         return $this->request('delPrinterQueue', $params);
     }
@@ -116,7 +132,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function queryOrderState(array $params): array
+    public function queryOrderState(array $params): PrintResult
     {
         return $this->request('queryOrderState', $params);
     }
@@ -126,7 +142,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function queryOrderStatis(array $params): array
+    public function queryOrderStatis(array $params): PrintResult
     {
         return $this->request('queryOrderStatis', $params);
     }
@@ -136,7 +152,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function queryPrintersStatus(array $params): array
+    public function queryPrintersStatus(array $params): PrintResult
     {
         return $this->request('queryPrintersStatus', $params);
     }
@@ -146,7 +162,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function setVoiceType(array $params): array
+    public function setVoiceType(array $params): PrintResult
     {
         return $this->request('setVoiceType', $params);
     }
@@ -156,7 +172,7 @@ class XpyunDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function playVoice(array $params): array
+    public function playVoice(array $params): PrintResult
     {
         return $this->request('playVoice', $params);
     }
@@ -168,30 +184,31 @@ class XpyunDriver extends BaseDriver
      * @param string $method 请求方式
      * @return array
      */
-    public function request(string $action, array $params, string $method = 'POST'): array
+    public function request(string $action, array $params, string $method = 'POST'): PrintResult
     {
-        // 获取当前时间戳
         $timestamp = time();
-        // 生成请求数据
         $data = array_merge([
             'user'      => $this->config['user'],
-            'timestamp' => $timestamp,
+            'timestamp' => (string) $timestamp,
             'sign'      => $this->generateSign($timestamp),
         ], $params);
-        // 构建请求URL
+
         $url = $this->baseUrl . $action;
-        // 发送请求
         $result = $this->handleRequest($url, $data, $method);
-        // 验证返回结果
-        if ($result && isset($result['code']) && $result['code'] == 0) {
+
+        if ($result instanceof PrintResult) {
+            return $result;
+        }
+
+        if ($result && isset($result['code']) && (int) $result['code'] === 0) {
             return $this->formatResult(true, 'Success', $result['data'] ?? []);
         }
-        // 如果响应失败，返回错误信息
+
         return $this->formatResult(false, $result['msg'] ?? 'Unknown error', $result['data'] ?? []);
     }
 
     /**
-     * 生成签名
+     * 生成签名：SHA1(user + UserKEY + timestamp)
      * @param int $timestamp 时间戳
      * @return string
      */

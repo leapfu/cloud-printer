@@ -16,9 +16,11 @@ use Leapfu\CloudPrinter\Contracts\PrinterInterface;
 use Leapfu\CloudPrinter\Exceptions\PrinterException;
 use Leapfu\CloudPrinter\Http\HttpClient;
 use Leapfu\CloudPrinter\Logger\LoggerFactory;
+use Leapfu\CloudPrinter\Support\Config;
+use Leapfu\CloudPrinter\Support\PrintResult;
+use Leapfu\CloudPrinter\Support\ReceiptBuilder;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
-use Leapfu\CloudPrinter\Support\Config;
 
 /**
  * 云打印SDK主类
@@ -58,14 +60,67 @@ class CloudPrinter
      */
     public function __construct(array|string|null $config = null)
     {
-        // 加载配置
         $this->config = Config::load($config);
-        // 初始化日志
         $this->logger = new LoggerFactory($this->config['log_path'] ?? '');
-        // 初始化缓存
         $this->cache = new FileCache($this->config['cache_path'] ?? '');
-        // 初始化HTTP客户端
         $this->httpClient = new HttpClient($this->config['http'] ?? [], $this->logger);
+    }
+
+    /**
+     * 从数组创建实例（语义更清晰的工厂方法）
+     */
+    public static function fromArray(array $config): self
+    {
+        return new self($config);
+    }
+
+    /**
+     * 从配置文件路径创建实例
+     */
+    public static function fromFile(string $path): self
+    {
+        return new self($path);
+    }
+
+    /**
+     * 创建小票排版助手
+     */
+    public static function receipt(string $dialect = 'feie'): ReceiptBuilder
+    {
+        return ReceiptBuilder::make($dialect);
+    }
+
+    /**
+     * 快捷打印文本（默认驱动）
+     *
+     * @param string $sn 打印机编号
+     * @param string $content 打印内容
+     * @param int $copies 份数
+     * @param array $extra 额外厂商参数
+     * @return PrintResult
+     * @throws PrinterException
+     */
+    public function printText(string $sn, string $content, int $copies = 1, array $extra = []): PrintResult
+    {
+        return $this->driver()->print(array_merge([
+            'sn'      => $sn,
+            'content' => $content,
+            'copies'  => $copies,
+        ], $extra));
+    }
+
+    /**
+     * 指定驱动快捷打印
+     *
+     * @throws PrinterException
+     */
+    public function printTextAs(string $driver, string $sn, string $content, int $copies = 1, array $extra = []): PrintResult
+    {
+        return $this->driver($driver)->print(array_merge([
+            'sn'      => $sn,
+            'content' => $content,
+            'copies'  => $copies,
+        ], $extra));
     }
 
     /**
@@ -76,8 +131,8 @@ class CloudPrinter
     public function setLogger(LoggerInterface $logger): static
     {
         $this->logger = $logger;
-
         $this->httpClient->setLogger($logger);
+        $this->drivers = [];
 
         return $this;
     }
@@ -90,6 +145,8 @@ class CloudPrinter
     public function setCache(CacheInterface $cache): static
     {
         $this->cache = $cache;
+        $this->drivers = [];
+
         return $this;
     }
 
@@ -116,6 +173,8 @@ class CloudPrinter
 
             try {
                 $this->drivers[$printerType] = $this->createPrinter($printerType, $printerConfig);
+            } catch (PrinterException $e) {
+                throw $e;
             } catch (\Exception $e) {
                 $this->logger->error("Failed to create printer instance: " . $e->getMessage(), [
                     'printer_type' => $printerType,
@@ -138,7 +197,6 @@ class CloudPrinter
      */
     protected function createPrinter(string $type, array $config): PrinterInterface
     {
-        // 支持自定义打印机类
         if (isset($config['class'])) {
             $printerClass = $config['class'];
             unset($config['class']);
@@ -152,7 +210,6 @@ class CloudPrinter
 
         try {
             $reflection = new \ReflectionClass($printerClass);
-            // 修正参数传递顺序：传递正确的Cache实例
             $printer = $reflection->newInstanceArgs([
                 $config,
                 $this->httpClient,
@@ -165,6 +222,8 @@ class CloudPrinter
             }
 
             return $printer;
+        } catch (PrinterException $e) {
+            throw $e;
         } catch (\ReflectionException $e) {
             throw new PrinterException("Unable to instantiated printer class: {$printerClass}", $type, 0, $e);
         } catch (\Throwable $e) {

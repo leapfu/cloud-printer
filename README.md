@@ -1,216 +1,286 @@
 # Cloud Printer
 
-**Cloud Printer** 是一款高扩展性、易集成的 PHP 云小票打印 SDK，统一封装了飞鹅云、芯烨云、易联云、快递 100、映美云、佳博云、中午云、优声云等主流云打印服务，支持多驱动切换、主流框架集成、灵活配置和完善的异常处理。
+**Cloud Printer**（`leapfu/cloud-printer`）是一款高扩展性 PHP 云小票打印 SDK，统一封装飞鹅云、芯烨云、易联云、快递100、映美云、佳博云、中午云、优声云等主流云打印服务。
 
 ---
 
-## 主要特性
+## 推荐写法（最快上手）
 
-- 🚀 统一 API，屏蔽各家云打印厂商差异
-- 🖨️ 支持多种主流云打印机
-- 🧩 驱动可扩展，支持自定义云打印服务
-- 📝 内置日志、缓存，支持自定义实现
-- ⚡ 完善的异常处理体系
-- 🛠️ 兼容 Laravel、ThinkPHP 等主流框架
-- 📦 Composer 一键安装
+```php
+use Leapfu\CloudPrinter\CloudPrinter;
+
+$printer = CloudPrinter::fromArray([
+    'default' => 'feie',
+    'drivers' => [
+        'feie' => [
+            'user' => getenv('FEIE_USER') ?: '',
+            'ukey' => getenv('FEIE_UKEY') ?: '',
+        ],
+    ],
+]);
+
+$content = CloudPrinter::receipt('feie')
+    ->title('蓝斧咖啡')
+    ->text('订单号：A10086')
+    ->line()
+    ->qr('https://www.leapfu.com')
+    ->cut()
+    ->build();
+
+$result = $printer->printText('打印机SN', $content, 1);
+
+if ($result->ok()) {
+    echo '打印成功';
+} else {
+    echo $result->message();
+}
+
+// 旧写法仍然可用：
+// if ($result['success']) { ... }
+```
+
+统一推荐参数：`sn` / `content` / `copies`（SDK 会按厂商自动映射）。
 
 ---
 
-## 快速上手
-
-### 1. 安装依赖
+## 安装
 
 ```bash
 composer require leapfu/cloud-printer
 ```
 
-### 2. 初始化 SDK
+要求：PHP `>= 8.0`，扩展 `json`；建议开启 `curl` / `mbstring` / `openssl`。
+
+---
+
+## 初始化
 
 ```php
 use Leapfu\CloudPrinter\CloudPrinter;
 
-$config = [
-    // 默认打印机类型
+$printer = CloudPrinter::fromArray([
     'default'    => 'feie',
-    // 缓存配置
-    'cache_path' => __DIR__ . '/../cache',
-    // 日志目录
-    'log_path'   => __DIR__ . '/../logs',
-    // HTTP客户端配置
+    'cache_path' => sys_get_temp_dir() . '/cloud_printer_cache',
+    'log_path'   => sys_get_temp_dir() . '/cloud_printer_logs',
     'http'       => [
-        'timeout'         => 30,      // 请求超时时间(秒)
-        'connect_timeout' => 10, // 连接超时时间(秒)
-        'verify'          => true,      // 是否验证SSL证书
+        'timeout'         => 30,
+        'connect_timeout' => 10,
+        'verify'          => true,
     ],
-
-    // 打印机配置
     'drivers'    => [
-        // 飞鹅云打印
-        'feie'      => [
-            'user' => '',  // 飞鹅云后台注册的账号
-            'ukey' => '',  // 飞鹅云后台生成的UKEY
+        'feie' => [
+            'user' => '你的飞鹅账号',
+            'ukey' => '你的UKEY',
         ],
-
-        // 易联云打印
-        'yilian'    => [
-            'client_id'     => '',  // 易联云应用ID
-            'client_secret' => '', // 易联云应用密钥
-        ],
-
-        // 芯烨云打印
-        'xpyun'     => [
-            'user'     => '',     // 芯烨云账号
-            'user_key' => '', // 芯烨云用户密钥
-        ],
-
-        // 快递100云打印
-        'kuaidi100' => [
-            'key'    => '',    // 快递100应用key
-            'secret' => '', // 快递100应用密钥
-        ],
-
-        // 优声云打印
-        'usheng'    => [
-            'app_id'     => '',    // 优声云应用key
-            'app_secret' => '', // 优声云应用密钥
-        ],
-
-        // 中午云打印
-        'zhongwu'   => [
-            'app_id'     => '',    // 中午云应用key
-            'app_secret' => '', // 中午云应用密钥
-        ],
-
-
-        // 佳博云打印
-        'poscom'    => [
-            'api_key'     => '',         // 接口密钥
-            'member_code' => '',      // 商户编码
-        ],
-
-        // 映美云打印
-        'jolimark'  => [
-            'app_id'     => '',     // 映美云应用ID
-            'app_secret' => '', // 映美云应用密钥
-        ],
-
-        // 自定义驱动
-        'custom'    => [
-            'class' => '', // 驱动类的class, 须继承 Leapfu\CloudPrinter\Drivers\BaseDriver类,
-            'key'    => '',    // 自定义应用key
-            'secret' => '', // 自定义应用密钥
-        ],
+        // 其他驱动见 config/config.php
     ],
-];
-$printer = new CloudPrinter($config);
+]);
+
+// 或从配置文件：
+// $printer = CloudPrinter::fromFile(__DIR__ . '/cloudprint.php');
 ```
 
-### 3. 打印文本（所有驱动统一 print 方法，参数为数组）
+### 打印
 
 ```php
-// 使用默认打印机
-$result = $printer->driver()->print([
-    'content' => '测试内容',
-    'sn' => '打印机SN',
-    'copies' => 1
-]);
+// 快捷方法
+$result = $printer->printText('SN', '内容', 1);
 
-// 指定打印机类型
+// 指定驱动
+$result = $printer->printTextAs('xpyun', 'SN', '内容', 1);
+
+// 完整参数
 $result = $printer->driver('feie')->print([
+    'sn'      => 'SN',
     'content' => '内容',
-    'sn' => 'SN',
-    'copies' => 1
+    'copies'  => 1,
 ]);
 
-// 直接调用打印机方法（动态代理）
+// 动态代理到默认驱动
 $result = $printer->print([
+    'sn'      => 'SN',
     'content' => '内容',
-    'sn' => 'SN',
-    'copies' => 1
+    'copies'  => 1,
 ]);
-
-if ($result['success']) {
-    echo '打印成功';
-} else {
-    echo '打印失败：' . $result['message'];
-}
 ```
 
-> 所有驱动都实现 print 方法，参数为数组（如 ['content' => '内容', 'sn' => 'SN', 'copies' => 1]），返回统一格式。其他高级功能请查阅对应驱动扩展方法文档。
+### 返回值 `PrintResult`
+
+```php
+$result->ok();        // bool
+$result->failed();    // bool
+$result->message();   // string
+$result->data();      // array
+$result->raw();       // 标量订单号等
+$result->toArray();   // ['success'=>..., 'message'=>..., 'data'=>...]
+
+// 数组兼容
+$result['success'];
+$result['message'];
+$result['data'];
+```
+
+网络错误不会向外抛出（除非直接使用 `HttpClient`），驱动会转为 `failed()`，`message` 以 `Request failed:` 开头。
 
 ---
 
-## 框架集成用法
+## 小票排版 `ReceiptBuilder`
 
-### Laravel 集成
+```php
+$content = CloudPrinter::receipt('feie') // feie | xpyun | plain
+    ->title('标题')
+    ->bold('加粗')
+    ->center('居中')
+    ->text('正文')
+    ->line('-', 32)
+    ->qr('https://example.com')
+    ->raw('<BR>')
+    ->cut()
+    ->build();
+```
 
-1. **自动注册**（支持 Laravel Package Discovery，无需手动配置）
-2. **发布配置文件（可选）**
+飞鹅 / 芯烨方言输出常用标签（`<CB>` / `<BR>` / `<QR>` / `<CUT>` 等）。优声、中午等若指令不同，可用 `plain` 或 `raw()` 自行拼内容。
 
-   ```bash
-   php artisan vendor:publish --provider="Leapfu\\CloudPrinter\\Laravel\\CloudPrinterServiceProvider" --tag=config
-   ```
+```php
+$content = CloudPrinter::receipt()
+    ->title('蓝斧咖啡')
+    ->items([
+        ['name' => '拿铁', 'qty' => 1, 'price' => '18.00'],
+        ['name' => '蛋糕', 'qty' => 2, 'price' => '32.00'],
+    ])
+    ->keyValue('合计', '50.00')
+    ->qr('https://www.leapfu.com')
+    ->cut()
+    ->build();
+```
 
-3. **门面调用**
+### 本地 Mock 驱动
 
-   ```php
-   use CloudPrinter;
-   CloudPrinter::driver()->print([
-       'content' => '内容',
-       'sn' => 'SN',
-       'copies' => 1
-   ]);
-   ```
+不连真实打印机时，把 `default` 设为 `mock`：
 
-4. **容器调用**
+```php
+$printer = CloudPrinter::fromArray([
+    'default' => 'mock',
+    'drivers' => [
+        'mock' => ['fail' => false],
+    ],
+]);
 
-   ```php
-   $printer = app(Leapfu\CloudPrinter\CloudPrinter::class);
-   $printer->driver()->print([
-       'content' => '内容',
-       'sn' => 'SN',
-       'copies' => 1
-   ]);
-   ```
+$result = $printer->printText('SN001', 'hello');
+/** @var \Leapfu\CloudPrinter\Drivers\MockDriver $mock */
+$mock = $printer->driver('mock');
+$mock->history(); // 查看调用记录
+```
 
-### ThinkPHP 集成
+---
 
-1. 在 `config/cloudprint.php` 配置参数。
-2. 使用：
+## 各驱动请求约定
 
-   ```php
-   app('cloud_printer')->driver()->print([
-       'content' => '内容',
-       'sn' => 'SN',
-       'copies' => 1
-   ]);
-   ```
+| 驱动 | 厂商 | Content-Type | print 主要参数 |
+|------|------|--------------|----------------|
+| `feie` | 飞鹅云 | `application/x-www-form-urlencoded` | `sn`, `content`, `times`（兼容 `copies`） |
+| `yilian` | 易联云 | `application/x-www-form-urlencoded` | `machine_code`（兼容 `sn`）, `content`, `origin_id` |
+| `xpyun` | 芯烨云 | `application/json` | `sn`, `content`, `copies` |
+| `kuaidi100` | 快递100 | `application/x-www-form-urlencoded` | 面单业务字段；`t` 为毫秒时间戳 |
+| `usheng` | 优声云 | `application/json` | `deviceid`（兼容 `sn`）, `devicesecret`, `printdata`（兼容 `content`） |
+| `zhongwu` | 中午云 | `application/x-www-form-urlencoded` | 同上；地址 `http://apis.zhongwu.co/` |
+| `poscom` | 佳博云 | `application/x-www-form-urlencoded` | `deviceID`/`msgDetail`（兼容 `sn`/`content`），自动签名 |
+| `jolimark` | 映美云 | `multipart/form-data` | 需 `type`（1–11）；`sn` → `device_ids` |
+| `mock` | 本地模拟 | 无网络 | 任意；用于开发联调 |
 
-> 如需服务注册模板，可参考 `src/ThinkPHP/provider.php`。
+> 扩展方法见 `src/Drivers/*Driver.php`。
+
+### 飞鹅注意
+
+公共参数：`user`, `stime`, `sig=SHA1(user+UKEY+stime)`, `apiname`。  
+**必须表单提交**，不要用 JSON body，否则可能出现「该帐号未注册」。
+
+### 映美 `type`
+
+| type | 接口 |
+|------|------|
+| 1–11 | HtmlUrl / HtmlCode / HtmlToPic / GrayPic / Template / PointText / Express / RichHtml / Esc / File / FileByUrl |
+
+---
+
+## 框架集成
+
+### Laravel
+
+```bash
+php artisan vendor:publish --provider="Leapfu\\CloudPrinter\\Laravel\\CloudPrinterServiceProvider" --tag=config
+```
+
+在 `.env` 中配置（键名见 `config/config.php` 顶部注释），例如：
+
+```env
+CLOUD_PRINTER_DEFAULT=feie
+FEIE_USER=xxx
+FEIE_UKEY=xxx
+```
+
+发布后的 `config/cloudprint.php` 请用 `env('FEIE_USER')` 等方式读取。
+
+```php
+use CloudPrinter;
+
+CloudPrinter::printText('SN', '内容');
+// 或
+app('cloud_printer')->printText('SN', '内容');
+```
+
+### ThinkPHP
+
+服务提供者：`Leapfu\CloudPrinter\ThinkPHP\CloudPrinterProvider`。
+
+```php
+app('cloud_printer')->printText('SN', '内容');
+```
+
+门面：`Leapfu\CloudPrinter\ThinkPHP\Facade\CloudPrinter`。
+
+---
+
+## 自定义驱动
+
+```php
+'drivers' => [
+    'custom' => [
+        'class'  => \App\Printers\MyDriver::class, // 继承 BaseDriver
+        'key'    => '',
+        'secret' => '',
+    ],
+],
+```
+
+子类可通过 `$this->bodyFormat` 指定 `json` / `form` / `multipart`。
 
 ---
 
 ## 安全性建议
 
-- 敏感信息建议通过 .env 或环境变量配置，不要硬编码在代码仓库。
-- 日志中避免输出账号、密钥等敏感数据。
+- 账号、密钥放环境变量，勿提交仓库
+- SDK 日志已对常见敏感字段脱敏
+
+---
+
+## 开发脚本
+
+```bash
+composer test
+composer check-style
+composer phpstan
+```
 
 ---
 
 ## 贡献与支持
 
-- 欢迎提交 PR 或 Issue 参与共建！
-- 如需更多示例或遇到问题，欢迎提交 Issue。
+- Issue：https://github.com/leapfu/cloud-printer/issues
+- 邮箱：leapfu@hotmail.com
+- QQ 群：824070084（备注「云打印 SDK」）
+- 官网：https://www.leapfu.com
 
----
+## License
 
-## 获取帮助与联系方式
-
-- 📧 <leapfu@hotmail.com>
-- 🐧 QQ 群：824070084（备注"云打印 SDK"）
-- 🌐 官网：[https://www.leapfu.com](https://www.leapfu.com)
-- 📝 Issue 反馈：[GitHub Issues](https://github.com/leapfu/cloud-printer/issues)
-
-如有商务合作、定制开发、技术支持等需求，欢迎通过以上方式联系我们。
-
----
+MIT

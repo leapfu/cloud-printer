@@ -11,9 +11,17 @@
 
 namespace Leapfu\CloudPrinter\Drivers;
 
+use Leapfu\CloudPrinter\Support\ParamNormalizer;
+use Leapfu\CloudPrinter\Support\PrintResult;
+
+use Leapfu\CloudPrinter\Http\HttpClient;
+
 /**
  * 飞鹅云打印机驱动
  * 飞鹅云打印接口文档：https://help.feieyun.com/home/doc/zh
+ *
+ * 请求方式：POST（推荐）/GET
+ * Content-Type：application/x-www-form-urlencoded
  */
 class FeieDriver extends BaseDriver
 {
@@ -21,6 +29,13 @@ class FeieDriver extends BaseDriver
      * @var string API基础URL
      */
     protected string $baseUrl = 'https://api.feieyun.cn/Api/Open/';
+
+    /**
+     * 飞鹅要求表单提交
+     *
+     * @var string
+     */
+    protected string $bodyFormat = HttpClient::BODY_FORM;
 
     /**
      * @var array 配置数组
@@ -44,28 +59,33 @@ class FeieDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printerAddlist(array $params): array
+    public function printerAddlist(array $params): PrintResult
     {
         return $this->request('Open_printerAddlist', $params);
     }
 
     /**
      * 打印文本
+     * 私有参数：sn, content, times（兼容传入 copies）
      * @param array $params 参数
      * @return array
      */
-    public function print(array $params): array
+    public function print(array $params): PrintResult
     {
+        $params = ParamNormalizer::forPrint($this->getDriverName(), $params);
+
         return $this->request('Open_printMsg', $params);
     }
 
     /**
      * 打印标签
      * @param array $params 参数
-     * @return array
+     * @return PrintResult
      */
-    public function printLabel(array $params): array
+    public function printLabel(array $params): PrintResult
     {
+        $params = ParamNormalizer::forPrint($this->getDriverName(), $params);
+
         return $this->request('Open_printLabelMsg', $params);
     }
 
@@ -74,7 +94,7 @@ class FeieDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function deletePrinter(array $params): array
+    public function deletePrinter(array $params): PrintResult
     {
         return $this->request('Open_printerDelList', $params);
     }
@@ -84,7 +104,7 @@ class FeieDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function modifyPrinter(array $params): array
+    public function modifyPrinter(array $params): PrintResult
     {
         return $this->request('Open_printerModify', $params);
     }
@@ -94,7 +114,7 @@ class FeieDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function clearPrinterQueue(array $params): array
+    public function clearPrinterQueue(array $params): PrintResult
     {
         return $this->request('Open_delPrinterSqs', $params);
     }
@@ -104,17 +124,17 @@ class FeieDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function queryOrderStatus(array $params): array
+    public function queryOrderStatus(array $params): PrintResult
     {
         return $this->request('Open_queryOrderState', $params);
     }
 
     /**
-     * 查询订单状态
+     * 查询打印机状态
      * @param array $params
      * @return array
      */
-    public function queryPrinterStatus(array $params): array
+    public function queryPrinterStatus(array $params): PrintResult
     {
         return $this->request('Open_queryPrinterStatus', $params);
     }
@@ -124,7 +144,7 @@ class FeieDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function printerInfo(array $params): array
+    public function printerInfo(array $params): PrintResult
     {
         return $this->request('Open_printerInfo', $params);
     }
@@ -134,7 +154,7 @@ class FeieDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function orderInfoByDate(array $params): array
+    public function orderInfoByDate(array $params): PrintResult
     {
         return $this->request('Open_queryOrderInfoByDate', $params);
     }
@@ -146,28 +166,31 @@ class FeieDriver extends BaseDriver
      * @param string $method 请求方法
      * @return array
      */
-    public function request(string $action, array $params, string $method = 'POST'): array
+    public function request(string $action, array $params, string $method = 'POST'): PrintResult
     {
         $timestamp = time();
-        // 合并请求数据
         $data = array_merge([
             'user'    => $this->config['user'],
             'stime'   => $timestamp,
             'sig'     => $this->generateSignature($timestamp),
             'apiname' => $action,
         ], $params);
-        // 发送请求
+
         $result = $this->handleRequest($this->baseUrl, $data, $method);
-        // 解析响应
-        if ($result && isset($result['ret']) && $result['ret'] == 0) {
+
+        if ($result instanceof PrintResult) {
+            return $result;
+        }
+
+        if ($result && isset($result['ret']) && (int) $result['ret'] === 0) {
             return $this->formatResult(true, 'Success', $result['data'] ?? []);
         }
-        // 如果响应失败，返回错误信息
+
         return $this->formatResult(false, $result['msg'] ?? 'Unknown error', $result['data'] ?? []);
     }
 
     /**
-     * 生成请求签名
+     * 生成请求签名：SHA1(user + UKEY + stime)
      * @param int $timestamp
      * @return string
      */

@@ -11,11 +11,18 @@
 
 namespace Leapfu\CloudPrinter\Drivers;
 
+use Leapfu\CloudPrinter\Support\ParamNormalizer;
+use Leapfu\CloudPrinter\Support\PrintResult;
+
 use Leapfu\CloudPrinter\Exceptions\PrinterException;
+use Leapfu\CloudPrinter\Http\HttpClient;
 
 /**
  * 映美云打印机驱动
  * 映美云打印接口文档：https://open.jolimark.com/doc/
+ *
+ * 请求方式：POST / GET（按接口）
+ * Content-Type：multipart/form-data（POST）
  */
 class JolimarkDriver extends BaseDriver
 {
@@ -23,6 +30,11 @@ class JolimarkDriver extends BaseDriver
      * @var string API基础URL
      */
     protected string $baseUrl = 'https://mcp.jolimark.com/';
+
+    /**
+     * @var string
+     */
+    protected string $bodyFormat = HttpClient::BODY_MULTIPART;
 
     /**
      * @var array 配置数组
@@ -46,7 +58,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function bindPrinter(array $params): array
+    public function bindPrinter(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/BindPrinter', $params);
     }
@@ -56,9 +68,9 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function checkPrinterEnableBind(array $params): array
+    public function checkPrinterEnableBind(array $params): PrintResult
     {
-        return $this->request('v3/sys/CheckPrinterEnableBind', $params);
+        return $this->request('mcp/v3/sys/CheckPrinterEnableBind', $params);
     }
 
     /**
@@ -66,7 +78,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function unBindPrinter(array $params): array
+    public function unBindPrinter(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/UnBindPrinter', $params);
     }
@@ -76,7 +88,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function queryPrinterStatus(array $params): array
+    public function queryPrinterStatus(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/QueryPrinterStatus', $params, 'GET');
     }
@@ -86,7 +98,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printHtmlUrl(array $params): array
+    public function printHtmlUrl(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintHtmlUrl', $params);
     }
@@ -96,7 +108,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printHtmlToPic(array $params): array
+    public function printHtmlToPic(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintHtmlToPic', $params);
     }
@@ -106,11 +118,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    /**
-     * @param array $params 参数
-     * @return array
-     */
-    public function printHtmlCode(array $params): array
+    public function printHtmlCode(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintHtmlCode', $params);
     }
@@ -120,7 +128,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printRichHtmlCode(array $params): array
+    public function printRichHtmlCode(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintRichHtmlCode', $params);
     }
@@ -130,7 +138,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printHtmlToGrayPic(array $params): array
+    public function printHtmlToGrayPic(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintHtmlToGrayPic', $params);
     }
@@ -140,7 +148,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printPointText(array $params): array
+    public function printPointText(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintPointText', $params);
     }
@@ -150,7 +158,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printLabel(array $params): array
+    public function printLabel(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintLabel', $params);
     }
@@ -160,7 +168,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printExpress(array $params): array
+    public function printExpress(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintExpress', $params);
     }
@@ -170,7 +178,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printHtmlTemplate(array $params): array
+    public function printHtmlTemplate(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintHtmlTemplate', $params);
     }
@@ -180,7 +188,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printEsc(array $params): array
+    public function printEsc(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintEsc', $params);
     }
@@ -190,7 +198,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printFile(array $params): array
+    public function printFile(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintFile', $params);
     }
@@ -200,7 +208,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function fileByUrlPrint(array $params): array
+    public function fileByUrlPrint(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/PrintFileByUrl', $params);
     }
@@ -210,7 +218,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function printInvoice(array $params): array
+    public function printInvoice(array $params): PrintResult
     {
         return $this->request('mcp/v2/sys/PrintInvoice', $params);
     }
@@ -220,7 +228,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function cancelNotPrintTask(array $params): array
+    public function cancelNotPrintTask(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/CancelNotPrintTask', $params);
     }
@@ -230,7 +238,7 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function queryPrintTaskStatus(array $params): array
+    public function queryPrintTaskStatus(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/QueryPrintTaskStatus', $params, 'GET');
     }
@@ -240,44 +248,45 @@ class JolimarkDriver extends BaseDriver
      * @param array $params 参数
      * @return array
      */
-    public function queryNotPrintTask(array $params): array
+    public function queryNotPrintTask(array $params): PrintResult
     {
         return $this->request('mcp/v3/sys/QueryNotPrintTask', $params, 'GET');
     }
 
     /**
      * 打印 (type 控制打印类型)
+     *
+     * type:
+     * 1 html_url, 2 html_code, 3 html_to_pic, 4 html_to_gray_pic,
+     * 5 html_template, 6 point_text, 7 express, 8 rich_html_code,
+     * 9 esc, 10 file, 11 file_by_url
+     *
      * @param array $params
      * @return array
+     * @throws PrinterException
      */
-    public function print(array $params): array
+    public function print(array $params): PrintResult
     {
-        $type = $params['type'] ?? 1;
+        $type = (int) ($params['type'] ?? 1);
         unset($params['type']);
-        // 根据打印类型进行调用
+        $params = ParamNormalizer::forPrint($this->getDriverName(), $params);
+
         return match ($type) {
-            // 简单url
             1  => $this->printHtmlUrl($params),
-            // 简单html
             2  => $this->printHtmlCode($params),
-            // 复杂url转图片
             3  => $this->printHtmlToPic($params),
-            // 复杂url转灰度图
             4  => $this->printHtmlToGrayPic($params),
-            // 映美模版
             5  => $this->printHtmlTemplate($params),
-            // 坐标
             6  => $this->printPointText($params),
-            // 快递单
             7  => $this->printExpress($params),
-            // 打印复杂页面(html代码)
             8  => $this->printRichHtmlCode($params),
-            // 打印ESC指令
             9  => $this->printEsc($params),
-            // 打印本地文件
             10 => $this->printFile($params),
-            // 打印远程文件
             11 => $this->fileByUrlPrint($params),
+            default => throw new PrinterException(
+                "Unsupported jolimark print type: {$type}",
+                $this->getDriverName()
+            ),
         };
     }
 
@@ -288,23 +297,24 @@ class JolimarkDriver extends BaseDriver
      * @param string $method 请求方式
      * @return array
      */
-    public function request(string $action, array $params, string $method = 'POST'): array
+    public function request(string $action, array $params, string $method = 'POST'): PrintResult
     {
-        // 判断是否需要添加AccessToken
-        if ($action != 'mcp/v2/sys/GetAccessToken') {
+        if ($action !== 'mcp/v3/sys/GetAccessToken') {
             $params['access_token'] = $this->getAccessToken();
         }
-        // 添加公共参数
+
         $data = array_merge(['app_id' => $this->config['app_id']], $params);
-        // 构建请求URL
         $url = $this->baseUrl . $action;
-        // 发送请求
         $result = $this->handleRequest($url, $data, $method);
-        // 验证返回结果
-        if ($result && isset($result['return_code']) && $result['return_code'] == 0) {
+
+        if ($result instanceof PrintResult) {
+            return $result;
+        }
+
+        if ($result && isset($result['return_code']) && (int) $result['return_code'] === 0) {
             return $this->formatResult(true, 'Success', $result['return_data'] ?? []);
         }
-        // 如果响应失败，返回错误信息
+
         return $this->formatResult(false, $result['return_msg'] ?? 'Unknown error', $result['return_data'] ?? []);
     }
 
@@ -317,47 +327,45 @@ class JolimarkDriver extends BaseDriver
     protected function getAccessToken(): string
     {
         $cacheKey = $this->getDriverName() . 'access_token_' .
-            $this->config['app_id'] . "_" .
+            $this->config['app_id'] . '_' .
             $this->config['app_secret'];
-        // 尝试从缓存获取AccessToken
+
         $cachedToken = $this->cache->get($cacheKey);
         if ($cachedToken) {
             return $cachedToken;
         }
-        // 生成时间戳
+
         $timestamp = time();
-        // 如果缓存中没有，则请求新的AccessToken
-        $result = $this->request('mcp/v2/sys/GetAccessToken', [
+        $result = $this->request('mcp/v3/sys/GetAccessToken', [
             'time_stamp' => $timestamp,
             'sign'       => $this->generateSign($timestamp),
             'sign_type'  => 'MD5',
         ], 'GET');
-        // 检查请求结果
+
         if (!$result['success'] || empty($result['data']['access_token'])) {
             throw new PrinterException(
                 'AccessToken获取失败: ' . $result['message'],
                 $this->getDriverName(),
             );
         }
-        // 缓存AccessToken
-        $this->cache->set($cacheKey, $result['data']['access_token'], $result['data']['expires_in']);
+
+        $this->cache->set($cacheKey, $result['data']['access_token'], $result['data']['expires_in'] ?? 2592000);
 
         return $result['data']['access_token'];
     }
 
     /**
      * 生成签名
+     * sign = MD5(app_id=...&sign_type=MD5&time_stamp=...&key=...).toUpperCase()
      * @param int $timestamp 时间戳
      * @return string
      */
     protected function generateSign(int $timestamp): string
     {
-        $str = http_build_query([
-            'app_id'     => $this->config['app_id'],
-            'sign_type'  => 'MD5',
-            'time_stamp' => $timestamp,
-            'key'        => $this->config['app_secret'],
-        ]);
+        $str = 'app_id=' . $this->config['app_id']
+            . '&sign_type=MD5'
+            . '&time_stamp=' . $timestamp
+            . '&key=' . $this->config['app_secret'];
 
         return strtoupper(md5($str));
     }

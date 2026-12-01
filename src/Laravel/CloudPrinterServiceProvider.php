@@ -18,20 +18,32 @@ class CloudPrinterServiceProvider extends ServiceProvider
 {
     public function register()
     {
+        $this->mergeConfigFrom(
+            __DIR__ . '/../../config/config.php',
+            'cloudprint'
+        );
+
         $this->app->singleton(CloudPrinter::class, function ($app) {
-            $config = config('cloudprint');
+            $config = $app['config']->get('cloudprint', []);
             $printer = new CloudPrinter($config);
-            $printer->setLogger($app['log']);
-            $printer->setCache($app['cache.store']);
+
+            if ($app->bound('log')) {
+                $printer->setLogger($app->make('log'));
+            }
+            if ($app->bound('cache.store')) {
+                $printer->setCache($app->make('cache.store'));
+            }
+
             return $printer;
         });
+
+        $this->app->alias(CloudPrinter::class, 'cloud_printer');
     }
 
     public function boot()
     {
-        // 发布配置文件
         $this->publishes([
-            __DIR__ . '/../../../config/config.php' => config_path('cloudprint.php'),
+            __DIR__ . '/../../config/config.php' => config_path('cloudprint.php'),
         ], 'config');
     }
 }

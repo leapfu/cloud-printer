@@ -11,12 +11,19 @@
 
 namespace Leapfu\CloudPrinter\Drivers;
 
+use Leapfu\CloudPrinter\Support\ParamNormalizer;
+use Leapfu\CloudPrinter\Support\PrintResult;
+
 use Leapfu\CloudPrinter\Exceptions\PrinterException;
+use Leapfu\CloudPrinter\Http\HttpClient;
 
 /**
  * 易联云打印机驱动
  *
  * 易联云打印接口文档：http://doc2.10ss.net/332006
+ *
+ * 请求方式：POST
+ * Content-Type：application/x-www-form-urlencoded
  */
 class YilianDriver extends BaseDriver
 {
@@ -24,6 +31,11 @@ class YilianDriver extends BaseDriver
      * @var string API基础URL
      */
     protected string $baseUrl = 'https://open-api.10ss.net/';
+
+    /**
+     * @var string
+     */
+    protected string $bodyFormat = HttpClient::BODY_FORM;
 
     /**
      * @var array 配置数组
@@ -47,7 +59,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function addPrinter(array $params): array
+    public function addPrinter(array $params): PrintResult
     {
         return $this->request('printer/addprinter', $params);
     }
@@ -57,7 +69,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function deletePrinter(array $params): array
+    public function deletePrinter(array $params): PrintResult
     {
         return $this->request('printer/deleteprinter', $params);
     }
@@ -67,7 +79,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function getPrintStatus(array $params): array
+    public function getPrintStatus(array $params): PrintResult
     {
         return $this->request('printer/getprintstatus', $params);
     }
@@ -77,7 +89,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function shutdownreStart(array $params): array
+    public function shutdownreStart(array $params): PrintResult
     {
         return $this->request('printer/shutdownrestart', $params);
     }
@@ -87,7 +99,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function setSound(array $params): array
+    public function setSound(array $params): PrintResult
     {
         return $this->request('printer/setsound', $params);
     }
@@ -97,7 +109,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function setVoice(array $params): array
+    public function setVoice(array $params): PrintResult
     {
         return $this->request('printer/setvoice', $params);
     }
@@ -107,18 +119,21 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function deleteVoice(array $params): array
+    public function deleteVoice(array $params): PrintResult
     {
         return $this->request('printer/deletevoice', $params);
     }
 
     /**
      * 文本打印.
+     * 私有参数：machine_code, content, origin_id
      * @param array $params
      * @return array
      */
-    public function print(array $params): array
+    public function print(array $params): PrintResult
     {
+        $params = ParamNormalizer::forPrint($this->getDriverName(), $params);
+
         return $this->request('print/index', $params);
     }
 
@@ -127,7 +142,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function picturePrint(array $params): array
+    public function picturePrint(array $params): PrintResult
     {
         return $this->request('pictureprint/index', $params);
     }
@@ -137,7 +152,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function expressPrint(array $params): array
+    public function expressPrint(array $params): PrintResult
     {
         return $this->request('expressprint/index', $params);
     }
@@ -147,7 +162,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function cancelOne(array $params): array
+    public function cancelOne(array $params): PrintResult
     {
         return $this->request('printer/cancelone', $params);
     }
@@ -157,7 +172,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function cancelAll(array $params): array
+    public function cancelAll(array $params): PrintResult
     {
         return $this->request('printer/cancelall', $params);
     }
@@ -167,7 +182,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function getOrderStatus(array $params): array
+    public function getOrderStatus(array $params): PrintResult
     {
         return $this->request('printer/getorderstatus', $params);
     }
@@ -177,7 +192,7 @@ class YilianDriver extends BaseDriver
      * @param array $params
      * @return array
      */
-    public function getOrderpagingList(array $params): array
+    public function getOrderpagingList(array $params): PrintResult
     {
         return $this->request('printer/getorderpaginglist', $params);
     }
@@ -189,32 +204,32 @@ class YilianDriver extends BaseDriver
      * @param string $method 请求方式
      * @return array
      */
-    public function request(string $action, array $params, string $method = 'POST'): array
+    public function request(string $action, array $params, string $method = 'POST'): PrintResult
     {
-        // 获取当前时间戳
         $timestamp = time();
-        // 生成请求数据
         $data = [
             'client_id' => $this->config['client_id'],
             'sign'      => $this->generateSign($timestamp),
             'timestamp' => $timestamp,
             'id'        => $this->uuid(),
         ];
-        // 如果不是OAuth认证请求，则添加AccessToken
+
         if ($action !== 'oauth/oauth') {
             $data['access_token'] = $this->getAccessToken();
         }
-        // 合并请求参数
+
         $data = array_merge($data, $params);
-        // 构建请求URL
         $url = $this->baseUrl . $action;
-        // 发送请求
         $result = $this->handleRequest($url, $data, $method);
-        // 验证返回结果
-        if ($result && isset($result['error']) && $result['error'] == 0) {
+
+        if ($result instanceof PrintResult) {
+            return $result;
+        }
+
+        if ($result && isset($result['error']) && (string) $result['error'] === '0') {
             return $this->formatResult(true, 'Success', $result['body'] ?? []);
         }
-        // 如果响应失败，返回错误信息
+
         return $this->formatResult(false, $result['error_description'] ?? 'Unknown error', $result['body'] ?? []);
     }
 
@@ -229,31 +244,31 @@ class YilianDriver extends BaseDriver
         $cacheKey = $this->getDriverName() . 'accesstoken_' .
             $this->config['client_id'] . '_' .
             $this->config['client_secret'];
-        // 尝试从缓存获取AccessToken
+
         $cachedToken = $this->cache->get($cacheKey);
         if ($cachedToken) {
             return $cachedToken;
         }
-        // 如果缓存中没有，则请求新的AccessToken
+
         $result = $this->request('oauth/oauth', [
             'grant_type' => 'client_credentials',
             'scope'      => 'all',
         ]);
-        // 检查请求结果
+
         if (!$result['success'] || empty($result['data']['access_token'])) {
             throw new PrinterException(
                 'AccessToken获取失败: ' . $result['message'],
                 $this->getDriverName(),
             );
         }
-        // 缓存AccessToken
-        $this->cache->set($cacheKey, $result['data']['access_token'], $result['data']['expires_in']);
+
+        $this->cache->set($cacheKey, $result['data']['access_token'], $result['data']['expires_in'] ?? 7200);
 
         return $result['data']['access_token'];
     }
 
     /**
-     * 生成签名
+     * 生成签名：md5(client_id + timestamp + client_secret)
      * @param int $timestamp 时间戳
      * @return string
      */
@@ -268,7 +283,7 @@ class YilianDriver extends BaseDriver
      */
     protected function uuid(): string
     {
-        $chars = md5(uniqid(mt_rand(), true));
+        $chars = md5(uniqid((string) mt_rand(), true));
 
         return substr($chars, 0, 8) . '-'
             . substr($chars, 8, 4) . '-'

@@ -1,13 +1,13 @@
 <?php
 
-namespace Tests\Unit\Drivers;
+namespace Leapfu\CloudPrinter\Tests\Unit\Drivers;
 
 use Leapfu\CloudPrinter\Drivers\FeieDriver;
+use Leapfu\CloudPrinter\Exceptions\NetworkException;
+use Leapfu\CloudPrinter\Http\HttpClient;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
-use Leapfu\CloudPrinter\Http\HttpClient;
-use Leapfu\CloudPrinter\Exceptions\NetworkException;
 
 class FeieDriverTest extends TestCase
 {
@@ -39,10 +39,36 @@ class FeieDriverTest extends TestCase
         $http = $this->createMock(HttpClient::class);
         $logger = $this->createMock(LoggerInterface::class);
         $cache = $this->createMock(CacheInterface::class);
-        $http->method('post')->willReturn(['ret' => 0, 'msg' => 'ok']);
+        $http->method('post')->willReturn(['ret' => 0, 'msg' => 'ok', 'data' => 'order-1']);
         $driver = new FeieDriver($this->config, $http, $logger, $cache);
-        $result = $driver->request('print', ['content' => 'test']);
-        $this->assertIsArray($result);
+        $result = $driver->request('Open_printMsg', ['content' => 'test', 'sn' => 'sn1']);
+        $this->assertTrue($result['success']);
+        $this->assertSame(['raw' => 'order-1'], $result['data']);
+    }
+
+    public function testRequestUsesFormBodyFormat()
+    {
+        $http = $this->createMock(HttpClient::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $cache = $this->createMock(CacheInterface::class);
+
+        $http->expects($this->once())
+            ->method('post')
+            ->with(
+                $this->anything(),
+                $this->callback(function (array $data) {
+                    return isset($data['user'], $data['stime'], $data['sig'], $data['apiname'])
+                        && $data['apiname'] === 'Open_printMsg';
+                }),
+                $this->anything(),
+                $this->anything(),
+                HttpClient::BODY_FORM
+            )
+            ->willReturn(['ret' => 0, 'msg' => 'ok', 'data' => []]);
+
+        $driver = new FeieDriver($this->config, $http, $logger, $cache);
+        $result = $driver->print(['content' => 'hello', 'sn' => 'sn123', 'copies' => 2]);
+        $this->assertTrue($result['success']);
     }
 
     public function testRequestNetworkException()
@@ -52,22 +78,35 @@ class FeieDriverTest extends TestCase
         $cache = $this->createMock(CacheInterface::class);
         $http->method('post')->willThrowException(new NetworkException('Network error'));
         $driver = new FeieDriver($this->config, $http, $logger, $cache);
-        $result = $driver->request('print', ['content' => 'test']);
+        $result = $driver->request('Open_printMsg', ['content' => 'test']);
         $this->assertFalse($result['success']);
         $this->assertStringContainsString('Request failed', $result['message']);
     }
 
-    public function testPrint()
+    public function testPrintMapsCopiesToTimes()
     {
         $http = $this->createMock(HttpClient::class);
         $logger = $this->createMock(LoggerInterface::class);
         $cache = $this->createMock(CacheInterface::class);
-        $http->method('post')->willReturn(['ret' => 0, 'msg' => 'ok', 'data' => []]);
+
+        $http->expects($this->once())
+            ->method('post')
+            ->with(
+                $this->anything(),
+                $this->callback(function (array $data) {
+                    return ($data['times'] ?? null) == 3 && !isset($data['copies']);
+                }),
+                $this->anything(),
+                $this->anything(),
+                HttpClient::BODY_FORM
+            )
+            ->willReturn(['ret' => 0, 'msg' => 'ok', 'data' => []]);
+
         $driver = new FeieDriver($this->config, $http, $logger, $cache);
         $result = $driver->print([
             'content' => 'hello',
-            'sn' => 'sn123',
-            'copies' => 1
+            'sn'      => 'sn123',
+            'copies'  => 3,
         ]);
         $this->assertTrue($result['success']);
     }

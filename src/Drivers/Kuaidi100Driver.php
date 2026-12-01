@@ -11,17 +11,32 @@
 
 namespace Leapfu\CloudPrinter\Drivers;
 
+use Leapfu\CloudPrinter\Support\ParamNormalizer;
+use Leapfu\CloudPrinter\Support\PrintResult;
+
+use Leapfu\CloudPrinter\Http\HttpClient;
+
 /**
  * 快递100云打印机驱动
  *
- * 快递100云打印接口文档：https://api.kuaidi100.com/help/doc/
+ * 快递100云打印接口文档：https://api.kuaidi100.com/document/dianzimiandanV2
+ *
+ * 请求方式：POST
+ * Content-Type：application/x-www-form-urlencoded
+ * 时间戳 t：毫秒级
+ * 签名：MD5(param + t + key + secret) 大写
  */
 class Kuaidi100Driver extends BaseDriver
 {
     /**
      * @var string API基础URL
      */
-    protected string $baseUrl = 'https://api.kuaidi100.com/label/order/';
+    protected string $baseUrl = 'https://api.kuaidi100.com/label/order';
+
+    /**
+     * @var string
+     */
+    protected string $bodyFormat = HttpClient::BODY_FORM;
 
     /**
      * @var array 配置数组
@@ -45,7 +60,7 @@ class Kuaidi100Driver extends BaseDriver
      * @param array $params 所需参数
      * @return array
      */
-    public function order(array $params): array
+    public function order(array $params): PrintResult
     {
         return $this->request('order', $params);
     }
@@ -55,58 +70,74 @@ class Kuaidi100Driver extends BaseDriver
      * @param array $params 所需参数
      * @return array
      */
-    public function query(array $params): array
+    public function cancel(array $params): PrintResult
     {
         return $this->request('cancel', $params);
     }
 
     /**
-     * 打印文本
+     * @deprecated 请使用 cancel()，该方法实际调用 cancel 接口
      * @param array $params 所需参数
      * @return array
      */
-    public function print(array $params): array
+    public function query(array $params): PrintResult
     {
+        return $this->cancel($params);
+    }
+
+    /**
+     * 自定义打印 / 云打印相关能力（method=custom）
+     * @param array $params 所需参数
+     * @return array
+     */
+    public function print(array $params): PrintResult
+    {
+        $params = ParamNormalizer::forPrint($this->getDriverName(), $params);
+
         return $this->request('custom', $params);
     }
 
     /**
      * 发送请求
-     * @param string $action 接口名称
+     * @param string $action 接口名称（写入 method 字段）
      * @param array $params 参数
      * @param string $method 请求方式
      * @return array
      */
-    public function request(string $action, array $params, string $method = 'POST'): array
+    public function request(string $action, array $params, string $method = 'POST'): PrintResult
     {
-        // 获取当前时间戳
-        $timestamp = time();
-        // 生成请求数据
+        $timestamp = (string) round(microtime(true) * 1000);
+        $paramJson = json_encode($params, JSON_UNESCAPED_UNICODE);
+
         $data = [
             'method' => $action,
             'key'    => $this->config['key'],
             't'      => $timestamp,
-            'sign'   => $this->generateSign($params, $timestamp),
-            'param'  => json_encode($params),
+            'sign'   => $this->generateSign($paramJson, $timestamp),
+            'param'  => $paramJson,
         ];
-        // 发送请求
+
         $result = $this->handleRequest($this->baseUrl, $data, $method);
-        // 验证返回结果
-        if ($result && isset($result['success']) && $result['success']) {
-            return $this->formatResult(true, 'Success', $result['data'] ?? []);
+
+        if ($result instanceof PrintResult) {
+            return $result;
         }
-        // 如果响应失败，返回错误信息
-        return $this->formatResult(false, $result['message'] ?? 'Unknown error', $result['data'] ?? []);
+
+        if ($result && !empty($result['success'])) {
+            return $this->formatResult(true, 'Success', $result['data'] ?? $result);
+        }
+
+        return $this->formatResult(false, $result['message'] ?? 'Unknown error', $result['data'] ?? $result);
     }
 
     /**
-     * 生成签名
-     * @param array $params 参数
-     * @param int $timestamp 时间戳
+     * 生成签名：MD5(param + t + key + secret) 大写
+     * @param string $paramJson
+     * @param string $timestamp
      * @return string
      */
-    protected function generateSign(array $params, int $timestamp): string
+    protected function generateSign(string $paramJson, string $timestamp): string
     {
-        return strtoupper(md5(json_encode($params) . $timestamp . $this->config['key'] . $this->config['secret']));
+        return strtoupper(md5($paramJson . $timestamp . $this->config['key'] . $this->config['secret']));
     }
 }

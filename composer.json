@@ -1,7 +1,6 @@
 {
   "name": "leapfu/cloud-printer",
   "type": "library",
-  "version": "1.0.0",
   "license": "MIT",
   "description": "高扩展性云小票打印SDK，支持飞鹅云、芯烨云、易联云、快递100、映美云、佳博云、中午云、优声云等主流云打印服务，兼容 Laravel、ThinkPHP 等主流框架，统一API，易集成，易扩展。",
   "keywords": [

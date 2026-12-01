@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Unit;
+namespace Leapfu\CloudPrinter\Tests\Unit;
 
 use Leapfu\CloudPrinter\CloudPrinter;
 use Leapfu\CloudPrinter\Exceptions\PrinterException;
@@ -16,7 +16,6 @@ class CloudPrinterTest extends TestCase
     {
         parent::setUp();
         $this->config = require __DIR__ . '/../../config/config.php';
-        // 填充最小可用配置，防止测试报错
         $this->config['drivers']['feie']['user'] = 'test';
         $this->config['drivers']['feie']['ukey'] = 'test';
     }
@@ -40,7 +39,7 @@ class CloudPrinterTest extends TestCase
         $printer->setLogger(new NullLogger());
         $mockCache = $this->createMock(CacheInterface::class);
         $printer->setCache($mockCache);
-        $this->assertTrue(true); // 只验证无异常
+        $this->assertTrue(true);
     }
 
     public function testDynamicCall()
